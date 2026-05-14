@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>JH - SORTIS COLIS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+body{
+    background:#eef2f7;
+    font-family:system-ui;
+}
+
+.navbar{
+    background:#0d6efd;
+}
+
+.card{
+    border:none;
+    border-radius:16px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.08);
+}
+
+.table{
+    font-size:14px;
+}
+
+.btn-main{
+    background:#198754;
+    color:#fff;
+    border-radius:12px;
+}
+
+/* ALERT SUCCESS */
+#alertBox{
+    position:fixed;
+    top:15px;
+    right:15px;
+    z-index:9999;
+    min-width:250px;
+    display:none;
+}
+</style>
+</head>
+
+<body>
+
+<!-- ALERT -->
+<div id="alertBox" class="alert alert-success shadow">
+    <i class="bi bi-check-circle-fill"></i>
+    Colis enregistré avec succès
+</div>
+
+<nav class="navbar navbar-dark">
+<div class="container">
+    <span class="navbar-brand fw-bold">
+        <i class="bi bi-box-seam"></i> SORTIS COLIS AVION
+    </span>
+        <a href="index.html" class="btn btn-light btn-sm">
+    <i class="bi bi-arrow-left"></i>
+    Retour
+</a>
+       <a href="RETRAITCOLIS.html" class="btn btn-light btn-sm">
+    <i class=""></i>
+    RESET
+</a>
+</div>
+
+</nav>
+
+<div class="container py-3">
+
+<!-- FORM -->
+<div class="card p-3 mb-3">
+<h5>➕ Ajouter Colis</h5>
+
+<form id="colisForm">
+
+<input class="form-control mb-2" id="nom" placeholder="Nom client" required>
+<input class="form-control mb-2" id="conteneur" placeholder="Groupage" required>
+<input type="number" class="form-control mb-2" id="nombre" placeholder="Kg" required>
+<input type="date" class="form-control mb-2" id="date" required>
+
+<button class="btn btn-main w-100">Ajouter</button>
+
+</form>
+</div>
+
+<!-- FILTER -->
+<div class="card p-3 mb-3">
+
+<div class="row g-2">
+
+<div class="col-12 col-md-4">
+<input class="form-control" id="search" placeholder="🔎 Nom client">
+</div>
+
+<div class="col-6 col-md-4">
+<input type="date" class="form-control" id="dateFilter">
+</div>
+
+<div class="col-6 col-md-2">
+<button class="btn btn-dark w-100" onclick="applyFilters()">
+<i class="bi bi-funnel"></i>
+</button>
+</div>
+
+</div>
+
+</div>
+
+<!-- TABLE -->
+<div class="card p-2">
+
+<div class="table-responsive">
+<table class="table table-striped">
+<thead class="table-primary">
+<tr>
+<th>Nom</th>
+<th>Groupage</th>
+<th>Kg</th>
+<th>Date</th>
+</tr>
+</thead>
+
+<tbody id="tbody"></tbody>
+</table>
+</div>
+
+<!-- PAGINATION -->
+<div class="d-flex justify-content-between p-2">
+<button class="btn btn-outline-secondary" onclick="prevPage()">⬅</button>
+<span id="pageInfo"></span>
+<button class="btn btn-outline-secondary" onclick="nextPage()">➡</button>
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzmkCnQvtASScMgSHJ4CQVVIvnLoy5WKSqwhz9Y2zgIKDH9WuGRnZrs6B3YfsEBsZpXwg/exec";
+
+let allData = [];
+let filtered = [];
+
+let currentPage = 1;
+const rowsPerPage = 300;
+
+/* ALERT FUNCTION */
+function showAlert(){
+    const box = document.getElementById("alertBox");
+    box.style.display = "block";
+
+    setTimeout(() => {
+        box.style.display = "none";
+    }, 3000);
+}
+
+/* FORMAT DATE */
+function formatDate(dateStr){
+    if(!dateStr) return "";
+
+    if(dateStr.includes("/")) return dateStr;
+
+    let d = new Date(dateStr);
+    if(isNaN(d)) return dateStr;
+
+    let day = String(d.getDate()).padStart(2,'0');
+    let month = String(d.getMonth()+1).padStart(2,'0');
+    let year = d.getFullYear();
+
+    return `${day}/${month}/${year}`;
+}
+
+/* NORMALISATION */
+function normalize(str){
+    return (str || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g,"");
+}
+
+/* FUZZY SEARCH */
+function fuzzyMatch(text, search){
+    let t = normalize(text);
+    let s = normalize(search);
+    return s.split(" ").every(w => t.includes(w));
+}
+
+/* LOAD DATA */
+async function loadData(){
+    let res = await fetch(SCRIPT_URL);
+    allData = await res.json();
+    applyFilters();
+}
+
+/* FILTER */
+function applyFilters(){
+
+    let search = document.getElementById("search").value;
+    let dateFilter = document.getElementById("dateFilter").value;
+
+    filtered = allData.filter(item => {
+
+        let okSearch = fuzzyMatch(item.nom, search);
+
+        let itemDate = new Date(item.date.split("/").reverse().join("-"));
+
+        let okDate = true;
+
+        if(dateFilter){
+            let d1 = new Date(dateFilter);
+
+            okDate =
+                itemDate.getFullYear() === d1.getFullYear() &&
+                itemDate.getMonth() === d1.getMonth() &&
+                itemDate.getDate() === d1.getDate();
+        }
+
+        return okSearch && okDate;
+    });
+
+    currentPage = 1;
+    render();
+}
+
+/* RENDER */
+function render(){
+
+    let tbody = document.getElementById("tbody");
+    tbody.innerHTML = "";
+
+    let start = (currentPage - 1) * rowsPerPage;
+    let page = filtered.slice(start, start + rowsPerPage);
+
+    page.forEach(i => {
+        tbody.innerHTML += `
+        <tr>
+            <td><b>${i.nom}</b></td>
+            <td>${i.conteneur}</td>
+            <td>${i.nombre}</td>
+            <td>${formatDate(i.date)}</td>
+        </tr>`;
+    });
+
+    document.getElementById("pageInfo").innerText =
+        `Page ${currentPage} / ${Math.ceil(filtered.length / rowsPerPage) || 1}`;
+}
+
+/* PAGINATION */
+function nextPage(){
+    if(currentPage < Math.ceil(filtered.length / rowsPerPage)){
+        currentPage++;
+        render();
+    }
+}
+
+function prevPage(){
+    if(currentPage > 1){
+        currentPage--;
+        render();
+    }
+}
+
+/* FORM SUBMIT */
+document.getElementById("colisForm").addEventListener("submit", async (e)=>{
+
+e.preventDefault();
+
+let data = {
+    nom: nom.value,
+    conteneur: conteneur.value,
+    nombre: nombre.value,
+    date: formatDate(date.value)
+};
+
+await fetch(SCRIPT_URL,{
+    method:"POST",
+    body:JSON.stringify(data)
+});
+
+e.target.reset();
+loadData();
+
+/* SUCCESS MESSAGE */
+showAlert();
+
+});
+
+/* EVENTS */
+document.getElementById("search").addEventListener("input", applyFilters);
+document.getElementById("dateFilter").addEventListener("change", applyFilters);
+
+/* INIT */
+loadData();
+
+</script>
+
+</body>
+</html>
